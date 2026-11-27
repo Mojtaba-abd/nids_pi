@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NIDS — Network Intrusion Detection</title>
+<style>
+  :root {
+    --bg:       #080e1a;
+    --bg2:      #0d1526;
+    --bg3:      #111d33;
+    --border:   #1e2e4a;
+    --border2:  #253550;
+    --text:     #c8d8f0;
+    --text2:    #7890b8;
+    --text3:    #4a5e80;
+    --accent:   #1e8fff;
+    --accent2:  #0d6fcf;
+    --red:      #e53e3e;
+    --red2:     #c53030;
+    --red-dim:  #2d1212;
+    --orange:   #dd6b20;
+    --orange2:  #c05621;
+    --orange-dim:#2d1a0a;
+    --purple:   #9f7aea;
+    --purple2:  #805ad5;
+    --purple-dim:#1a1233;
+    --yellow:   #d69e2e;
+    --yellow-dim:#2d2108;
+    --green:    #38a169;
+    --green-dim:#0d2418;
+    --font: 'JetBrains Mono', 'Fira Mono', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    min-height: 100vh;
+  }
+
+  /* ─── Header ─── */
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+  .logo-text {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #fff;
+  }
+  .logo-sub {
+    font-size: 10px;
+    color: var(--text2);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  #live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text2);
+    letter-spacing: 0.06em;
+  }
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s ease infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; box-shadow: 0 0 0 0 rgba(56,161,105,.6); }
+    50% { opacity:.7; box-shadow: 0 0 0 5px rgba(56,161,105,0); }
+  }
+  #last-update {
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  /* ─── Layout ─── */
+  main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+
+  /* ─── Stat Cards ─── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .stat-card:hover { border-color: var(--border2); }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--accent);
+  }
+  .stat-card.danger::before { background: var(--red); }
+  .stat-card.warning::before { background: var(--orange); }
+  .stat-card.info::before { background: var(--purple); }
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 8px;
+  }
+  .stat-value {
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+  }
+  .stat-sub {
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 6px;
+  }
+
+  /* ─── Section titles ─── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--text2);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-count {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-size: 10px;
+    color: var(--text3);
+  }
+
+  /* ─── Tables ─── */
+  .table-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  thead tr {
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr {
+    transition: background .1s;
+  }
+  tbody tr:hover { background: rgba(30,45,74,.5); }
+
+  /* ─── Badges ─── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .badge-blocked {
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(229,62,62,.25);
+  }
+  .badge-alert {
+    background: var(--yellow-dim);
+    color: var(--yellow);
+    border: 1px solid rgba(214,158,46,.25);
+  }
+  .badge-safe {
+    background: var(--green-dim);
+    color: var(--green);
+    border: 1px solid rgba(56,161,105,.25);
+  }
+
+  /* ─── Reason Tags ─── */
+  .reason-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+  .reason-portscan {
+    background: var(--orange-dim);
+    color: var(--orange);
+    border: 1px solid rgba(221,107,32,.2);
+  }
+  .reason-ml {
+    background: var(--purple-dim);
+    color: var(--purple);
+    border: 1px solid rgba(159,122,234,.2);
+  }
+  .reason-dos {
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(229,62,62,.2);
+  }
+  .reason-other {
+    background: var(--bg3);
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+
+  /* ─── Score Bar ─── */
+  .score-cell { display: flex; align-items: center; gap: 8px; }
+  .score-bar-bg {
+    width: 48px;
+    height: 4px;
+    background: var(--bg3);
+    border-radius: 2px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .score-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width .3s;
+  }
+  .score-num {
+    font-size: 11px;
+    min-width: 44px;
+  }
+
+  /* ─── IP styling ─── */
+  .ip {
+    font-family: var(--font);
+    color: var(--accent);
+    font-size: 12px;
+  }
+  .port {
+    color: var(--text2);
+    font-size: 11px;
+  }
+
+  /* ─── Unblock button ─── */
+  .btn-unblock {
+    background: transparent;
+    border: 1px solid rgba(229,62,62,.35);
+    color: var(--red);
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-family: var(--font);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .btn-unblock:hover {
+    background: var(--red-dim);
+    border-color: var(--red);
+  }
+
+  /* ─── Proto badge ─── */
+  .proto {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .proto-tcp { background: rgba(30,143,255,.12); color: var(--accent); }
+  .proto-udp { background: rgba(159,122,234,.12); color: var(--purple); }
+  .proto-icmp { background: rgba(221,107,32,.12); color: var(--orange); }
+  .proto-other { background: var(--bg3); color: var(--text3); }
+
+  /* ─── Empty state ─── */
+  .empty-state {
+    text-align: center;
+    padding: 40px;
+    color: var(--text3);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+
+  /* ─── Top attacker highlight ─── */
+  .top-info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .info-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+  }
+  .info-card-label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 6px;
+  }
+  .info-card-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 700px) {
+    main { padding: 14px 12px; }
+    header { padding: 0 14px; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .top-info { grid-template-columns: 1fr; }
+    .logo-sub { display: none; }
+    th:nth-child(4), td:nth-child(4),
+    th:nth-child(6), td:nth-child(6) { display: none; }
+  }
+  @media (max-width: 480px) {
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    th:nth-child(3), td:nth-child(3) { display: none; }
+    .score-bar-bg { display: none; }
+  }
+  /* ─── Charts ─── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px 12px;
+  }
+  .chart-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    margin-bottom: 14px;
+  }
+  .chart-wrap {
+    position: relative;
+    height: 160px;
+  }
+  .chart-wrap-tall {
+    position: relative;
+    height: 180px;
+  }
+  @media (max-width: 900px) {
+    .charts-grid { grid-template-columns: 1fr 1fr; }
+    .charts-grid .chart-card:last-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 580px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .charts-grid .chart-card:last-child { grid-column: auto; }
+  }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    <div>
+      <div class="logo-text">NIDS</div>
+      <div class="logo-sub">Intrusion Detection System</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div id="live-indicator">
+      <div class="pulse-dot"></div>
+      LIVE
+    </div>
+    <div id="last-update">—</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card danger">
+      <div class="stat-label">Total Alerts</div>
+      <div class="stat-value" id="stat-total">—</div>
+      <div class="stat-sub">all time</div>
+    </div>
+    <div class="stat-card danger">
+      <div class="stat-label">Blocked IPs</div>
+      <div class="stat-value" id="stat-blocked">—</div>
+      <div class="stat-sub">active blocks</div>
+    </div>
+    <div class="stat-card warning">
+      <div class="stat-label">Last Hour</div>
+      <div class="stat-value" id="stat-hour">—</div>
+      <div class="stat-sub">alerts</div>
+    </div>
+    <div class="stat-card info">
+      <div class="stat-label">Top Target Port</div>
+      <div class="stat-value" id="stat-port">—</div>
+      <div class="stat-sub">most attacked</div>
+    </div>
+  </div>
+
+  <!-- Top info row -->
+  <div class="top-info">
+    <div class="info-card">
+      <div class="info-card-label">Top Attacker IP</div>
+      <div class="info-card-value" id="info-attacker">—</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-label">System Status</div>
+      <div class="info-card-value" style="color: var(--green)">● MONITORING</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Alerts — Last 60 Minutes</div>
+      <div class="chart-wrap-tall"><canvas id="chart-timeline"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Attack Type Breakdown</div>
+      <div class="chart-wrap"><canvas id="chart-donut"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Top Attacker IPs</div>
+      <div class="chart-wrap-tall"><canvas id="chart-ips"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Recent Alerts Table -->
+  <div class="section-header">
+    <div class="section-title">
+      Recent Alerts
+      <span class="section-count" id="alerts-count">0</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="alerts-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Source IP</th>
+          <th>Destination IP</th>
+          <th>Port</th>
+          <th>Proto</th>
+          <th>Reason</th>
+          <th>Score</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="alerts-body">
+        <tr><td colspan="8" class="empty-state">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Blocked IPs Table -->
+  <div class="section-header">
+    <div class="section-title">
+      Blocked IPs
+      <span class="section-count" id="blocked-count">0</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="blocked-table">
+      <thead>
+        <tr>
+          <th>Source IP</th>
+          <th>Last Seen</th>
+          <th>Reason</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="blocked-body">
+        <tr><td colspan="4" class="empty-state">No blocked IPs</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<script>
+// ─── Helpers ─────────────────────────────────────────────
+
+function formatTime(ts) {
+  if (!ts) return '—';
+  return ts.slice(11, 19); // HH:MM:SS
+}
+
+function formatDateTime(ts) {
+  if (!ts) return '—';
+  return ts.replace('T', ' ').slice(0, 19);
+}
+
+function protoLabel(p) {
+  if (p === 6)  return '<span class="proto proto-tcp">TCP</span>';
+  if (p === 17) return '<span class="proto proto-udp">UDP</span>';
+  if (p === 1)  return '<span class="proto proto-icmp">ICMP</span>';
+  return `<span class="proto proto-other">${p}</span>`;
+}
+
+function reasonTag(reason) {
+  if (!reason) return '—';
+  const r = reason.toLowerCase();
+  if (r.includes('port scan') || r.includes('portscan')) {
+    return `<span class="reason-tag reason-portscan">⬡ ${reason}</span>`;
+  }
+  if (r.includes('ml') || r.includes('anomaly')) {
+    return `<span class="reason-tag reason-ml">◈ ${reason}</span>`;
+  }
+  if (r.includes('dos') || r.includes('flood')) {
+    return `<span class="reason-tag reason-dos">▲ ${reason}</span>`;
+  }
+  return `<span class="reason-tag reason-other">${reason}</span>`;
+}
+
+function scoreCell(score, reason) {
+  if (score === null || score === undefined) return '—';
+  const r = (reason || '').toLowerCase();
+  if (r.includes('dos') || r.includes('flood')) {
+    return '<span style="color:var(--red);font-size:11px">RATE</span>';
+  }
+  const pct = Math.min(100, Math.max(0, Math.abs(score) * 333));
+  const color = score < -0.2 ? 'var(--red)' :
+                score < -0.1 ? 'var(--orange)' : 'var(--yellow)';
+  return `
+    <div class="score-cell">
+      <div class="score-bar-bg">
+        <div class="score-bar-fill" style="width:${pct.toFixed(0)}%;background:${color}"></div>
+      </div>
+      <span class="score-num" style="color:${color}">${score.toFixed(3)}</span>
+    </div>`;
+}
+
+function blockedBadge(blocked) {
+  if (blocked === 1) return '<span class="badge badge-blocked">■ Blocked</span>';
+  return '<span class="badge badge-alert">⚠ Alert</span>';
+}
+
+// ─── Data fetching ────────────────────────────────────────
+
+let lastAlerts = [];
+
+async function fetchStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const d = await res.json();
+    document.getElementById('stat-total').textContent   = d.total_alerts ?? '—';
+    document.getElementById('stat-blocked').textContent = d.total_blocked ?? '—';
+    document.getElementById('stat-hour').textContent    = d.alerts_last_hour ?? '—';
+    document.getElementById('stat-port').textContent    = d.most_targeted_port ?? '—';
+    document.getElementById('info-attacker').textContent = d.top_attacker_ip ?? 'None';
+  } catch(e) {
+    console.error('Stats fetch failed', e);
+  }
+}
+
+async function fetchAlerts() {
+  try {
+    const res = await fetch('/api/alerts');
+    const rows = await res.json();
+    lastAlerts = rows;
+    document.getElementById('alerts-count').textContent = rows.length;
+
+    if (!rows.length) {
+      document.getElementById('alerts-body').innerHTML =
+        '<tr><td colspan="8" class="empty-state">No alerts recorded</td></tr>';
+      return;
+    }
+
+    const html = rows.map(r => `
+      <tr>
+        <td style="color:var(--text2)">${formatTime(r.timestamp)}</td>
+        <td><span class="ip">${r.src_ip || '—'}</span></td>
+        <td><span class="ip" style="color:var(--text)">${r.dst_ip || '—'}</span></td>
+        <td><span class="port">${r.dst_port ?? '—'}</span></td>
+        <td>${protoLabel(r.proto)}</td>
+        <td>${reasonTag(r.reason)}</td>
+        <td>${scoreCell(r.score, r.reason)}</td>
+        <td>${blockedBadge(r.blocked)}</td>
+      </tr>`).join('');
+
+    document.getElementById('alerts-body').innerHTML = html;
+  } catch(e) {
+    document.getElementById('alerts-body').innerHTML =
+      `<tr><td colspan="8" class="empty-state" style="color:var(--red)">Connection error</td></tr>`;
+  }
+}
+
+async function fetchBlocked() {
+  try {
+    const res = await fetch('/api/blocked');
+    const rows = await res.json();
+    document.getElementById('blocked-count').textContent = rows.length;
+
+    if (!rows.length) {
+      document.getElementById('blocked-body').innerHTML =
+        '<tr><td colspan="4" class="empty-state">No blocked IPs</td></tr>';
+      return;
+    }
+
+    const html = rows.map(r => `
+      <tr>
+        <td><span class="ip">${r.src_ip}</span></td>
+        <td style="color:var(--text2)">${formatDateTime(r.last_seen)}</td>
+        <td>${reasonTag(r.reason)}</td>
+        <td>
+          <button class="btn-unblock" onclick="unblock('${r.src_ip}', this)">
+            Unblock
+          </button>
+        </td>
+      </tr>`).join('');
+
+    document.getElementById('blocked-body').innerHTML = html;
+  } catch(e) {
+    document.getElementById('blocked-body').innerHTML =
+      `<tr><td colspan="4" class="empty-state" style="color:var(--red)">Connection error</td></tr>`;
+  }
+}
+
+async function unblock(ip, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Removing...';
+  try {
+    const res = await fetch(`/api/unblock/${ip}`, { method: 'POST' });
+    const d = await res.json();
+    if (d.success) {
+      btn.closest('tr').style.opacity = '0.4';
+      btn.textContent = 'Done';
+      setTimeout(refresh, 1500);
+    } else {
+      btn.textContent = 'Error';
+      setTimeout(() => { btn.disabled = false; btn.textContent = 'Unblock'; }, 2000);
+    }
+  } catch(e) {
+    btn.textContent = 'Failed';
+    setTimeout(() => { btn.disabled = false; btn.textContent = 'Unblock'; }, 2000);
+  }
+}
+
+async function refresh() {
+  await Promise.all([fetchStats(), fetchAlerts(), fetchBlocked()]);
+  updateCharts(lastAlerts);
+  const now = new Date();
+  document.getElementById('last-update').textContent =
+    'Updated ' + now.toTimeString().slice(0,8);
+}
+
+// ─── Charts ──────────────────────────────────────────────
+
+Chart.defaults.color = '#7890b8';
+Chart.defaults.font.family = "'JetBrains Mono', 'Fira Mono', monospace";
+Chart.defaults.font.size = 10;
+
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: { duration: 400 },
+};
+
+// Timeline chart — alerts per 5-minute bucket over last 60 min
+const ctxTimeline = document.getElementById('chart-timeline').getContext('2d');
+const timelineChart = new Chart(ctxTimeline, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Alerts',
+      data: [],
+      borderColor: '#1e8fff',
+      backgroundColor: 'rgba(30,143,255,0.08)',
+      borderWidth: 1.5,
+      pointRadius: 2,
+      pointBackgroundColor: '#1e8fff',
+      tension: 0.35,
+      fill: true,
+    }]
+  },
+  options: {
+    ...chartDefaults,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: {
+        grid: { color: 'rgba(30,46,74,.5)', lineWidth: 0.5 },
+        ticks: { maxTicksLimit: 7, maxRotation: 0 },
+      },
+      y: {
+        beginAtZero: true,
+        grid: { color: 'rgba(30,46,74,.5)', lineWidth: 0.5 },
+        ticks: { stepSize: 1, precision: 0 },
+      }
+    }
+  }
+});
+
+// Donut chart — attack types
+const ctxDonut = document.getElementById('chart-donut').getContext('2d');
+const donutChart = new Chart(ctxDonut, {
+  type: 'doughnut',
+  data: {
+    labels: ['Port Scan', 'ML Anomaly', 'DoS Flood', 'Other'],
+    datasets: [{
+      data: [0, 0, 0, 0],
+      backgroundColor: ['#dd6b20', '#9f7aea', '#e53e3e', '#4a5e80'],
+      borderColor: '#0d1526',
+      borderWidth: 2,
+      hoverOffset: 4,
+    }]
+  },
+  options: {
+    ...chartDefaults,
+    cutout: '62%',
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: {
+          boxWidth: 8,
+          boxHeight: 8,
+          padding: 10,
+          font: { size: 10 },
+        }
+      }
+    }
+  }
+});
+
+// Bar chart — top attacking IPs
+const ctxIPs = document.getElementById('chart-ips').getContext('2d');
+const ipsChart = new Chart(ctxIPs, {
+  type: 'bar',
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Alerts',
+      data: [],
+      backgroundColor: (ctx) => {
+        const colors = ['rgba(229,62,62,.7)','rgba(221,107,32,.7)','rgba(214,158,46,.7)',
+                        'rgba(30,143,255,.5)','rgba(159,122,234,.5)'];
+        return colors[ctx.dataIndex % colors.length];
+      },
+      borderRadius: 3,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    ...chartDefaults,
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: {
+        beginAtZero: true,
+        grid: { color: 'rgba(30,46,74,.5)', lineWidth: 0.5 },
+        ticks: { precision: 0 },
+      },
+      y: {
+        grid: { display: false },
+        ticks: { font: { size: 9 } },
+      }
+    }
+  }
+});
+
+function updateCharts(alerts) {
+  if (!alerts || !alerts.length) return;
+
+  // ── Timeline: bucket last 60 min into 5-min slots ──
+  const now = new Date();
+  const buckets = {};
+  for (let i = 11; i >= 0; i--) {
+    const t = new Date(now - i * 5 * 60000);
+    const label = t.toTimeString().slice(0, 5);
+    buckets[label] = 0;
+  }
+  alerts.forEach(r => {
+    if (!r.timestamp) return;
+    const ts = new Date(r.timestamp.replace(' ', 'T'));
+    const diffMin = (now - ts) / 60000;
+    if (diffMin > 60) return;
+    const slot = new Date(now - Math.floor(diffMin / 5) * 5 * 60000);
+    const label = slot.toTimeString().slice(0, 5);
+    if (label in buckets) buckets[label]++;
+  });
+  timelineChart.data.labels = Object.keys(buckets);
+  timelineChart.data.datasets[0].data = Object.values(buckets);
+  timelineChart.update();
+
+  // ── Donut: count by type ──
+  let ps = 0, ml = 0, dos = 0, other = 0;
+  alerts.forEach(r => {
+    const reason = (r.reason || '').toLowerCase();
+    if (reason.includes('port scan') || reason.includes('portscan')) ps++;
+    else if (reason.includes('ml') || reason.includes('anomaly')) ml++;
+    else if (reason.includes('dos') || reason.includes('flood')) dos++;
+    else other++;
+  });
+  donutChart.data.datasets[0].data = [ps, ml, dos, other];
+  donutChart.update();
+
+  // ── Bar: top 5 IPs ──
+  const ipCount = {};
+  alerts.forEach(r => { if (r.src_ip) ipCount[r.src_ip] = (ipCount[r.src_ip] || 0) + 1; });
+  const sorted = Object.entries(ipCount).sort((a,b) => b[1]-a[1]).slice(0, 5);
+  ipsChart.data.labels = sorted.map(([ip]) => ip);
+  ipsChart.data.datasets[0].data = sorted.map(([,c]) => c);
+  ipsChart.update();
+}
+
+// ─── Init & auto-refresh ──────────────────────────────────
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>
+
